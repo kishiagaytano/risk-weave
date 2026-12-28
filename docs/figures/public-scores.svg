@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 480" font-family="Segoe UI,Helvetica,Arial,sans-serif" role="img" aria-label="Public score against share of loans approved, for ten submissions">
+<rect width="900" height="480" fill="#fff"/>
+<text x="30" y="36" font-size="20" font-weight="600" fill="#111827">Approving too few loans cost far more than approving slightly too many</text>
+<text x="30" y="60" font-size="14" fill="#475569">Public leaderboard score of the ten submitted files, by share of loans approved</text>
+<path d="M90 363H850" stroke="#E2E8F0"/><text x="80" y="368" font-size="13" text-anchor="end" fill="#475569">35</text>
+<path d="M90 302H850" stroke="#E2E8F0"/><text x="80" y="307" font-size="13" text-anchor="end" fill="#475569">40</text>
+<path d="M90 240H850" stroke="#E2E8F0"/><text x="80" y="245" font-size="13" text-anchor="end" fill="#475569">45</text>
+<path d="M90 178H850" stroke="#E2E8F0"/><text x="80" y="183" font-size="13" text-anchor="end" fill="#475569">50</text>
+<path d="M90 117H850" stroke="#E2E8F0"/><text x="80" y="122" font-size="13" text-anchor="end" fill="#475569">55</text>
+<text x="90" y="425" font-size="13" text-anchor="middle" fill="#475569">40%</text>
+<text x="242" y="425" font-size="13" text-anchor="middle" fill="#475569">50%</text>
+<text x="394" y="425" font-size="13" text-anchor="middle" fill="#475569">60%</text>
+<text x="546" y="425" font-size="13" text-anchor="middle" fill="#475569">70%</text>
+<text x="698" y="425" font-size="13" text-anchor="middle" fill="#475569">80%</text>
+<text x="850" y="425" font-size="13" text-anchor="middle" fill="#475569">90%</text>
+<text x="470" y="455" font-size="14" text-anchor="middle" fill="#475569">Loans approved</text>
+<circle cx="150.5" cy="365.4" r="5.5" fill="#2563EB" stroke="#fff" stroke-width="1.5"/>
+<circle cx="432.8" cy="213.4" r="5.5" fill="#2563EB" stroke="#fff" stroke-width="1.5"/>
+<circle cx="676.6" cy="130.0" r="5.5" fill="#2563EB" stroke="#fff" stroke-width="1.5"/>
+<circle cx="701.5" cy="126.0" r="5.5" fill="#94A3B8" stroke="#fff" stroke-width="1.5"/>
+<circle cx="734.8" cy="124.7" r="5.5" fill="#94A3B8" stroke="#fff" stroke-width="1.5"/>
+<circle cx="735.5" cy="124.0" r="7" fill="#16A34A" stroke="#fff" stroke-width="1.5"/>
+<circle cx="751.4" cy="123.5" r="7" fill="#16A34A" stroke="#fff" stroke-width="1.5"/>
+<circle cx="753.8" cy="124.6" r="5.5" fill="#94A3B8" stroke="#fff" stroke-width="1.5"/>
+<circle cx="765.3" cy="125.7" r="5.5" fill="#2563EB" stroke="#fff" stroke-width="1.5"/>
+<circle cx="804.9" cy="130.2" r="5.5" fill="#2563EB" stroke="#fff" stroke-width="1.5"/>
+<text x="162" y="370" font-size="13" text-anchor="start" fill="#111827">PD under 7%: 34.8</text>
+<text x="445" y="218" font-size="13" text-anchor="start" fill="#111827">PD under 12%: 47.2</text>
+<text x="665" y="135" font-size="13" text-anchor="end" fill="#111827">PD under 20%: 53.9</text>
+<text x="724" y="106" font-size="13" text-anchor="middle" fill="#111827">Two final files: 54.43 and 54.46</text>
+<text x="805" y="156" font-size="13" text-anchor="middle" fill="#111827">PD under 28%: 53.9</text>
+<circle cx="540" cy="250" r="6" fill="#16A34A"/><text x="556" y="255" font-size="14" fill="#111827">Final pair, per-loan profit rule</text>
+<circle cx="540" cy="276" r="6" fill="#2563EB"/><text x="556" y="281" font-size="14" fill="#111827">Single probability cutoff</text>
+<circle cx="540" cy="302" r="6" fill="#94A3B8"/><text x="556" y="307" font-size="14" fill="#111827">Other versions of the rule</text>
+</svg>

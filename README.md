@@ -1,113 +1,268 @@
-# Risk Weave
+<div align="center">
 
-[![tests](https://github.com/kishiagaytano/risk-weave/actions/workflows/tests.yml/badge.svg)](https://github.com/kishiagaytano/risk-weave/actions/workflows/tests.yml)
+# Risk Weave: Which Auto Loans Should a Bank Approve?
 
-Auto-loan approval decisions for the **SAS Hackathon 2026 Student Track** (iLink Capital Bank).
-Risk Weave estimates each applicant's probability of default, then turns that estimate into an
-explicit approve / do-not-approve decision by weighing the interest a loan would earn against the
-principal it could lose. Everything was built and run in **SAS Viya for Learners** (SAS Studio Python,
-CAS tables, a Model Studio baseline) and is packaged here as tested, reproducible code.
+A model that estimates how likely each applicant is to default,
+then approves a loan only when the interest it should earn is worth more than the money it could lose.
+Built in SAS Viya for Learners on 100,000 past loans.
 
-## Result at a glance
+[![Tests](https://img.shields.io/github/actions/workflow/status/kishiagaytano/risk-weave/tests.yml?branch=main&style=flat-square&label=tests)](https://github.com/kishiagaytano/risk-weave/actions/workflows/tests.yml)
+![Python 3.12](https://img.shields.io/badge/Python-3.12-3776AB?style=flat-square&logo=python&logoColor=white)
+![SAS Viya](https://img.shields.io/badge/Platform-SAS_Viya_for_Learners-0766D1?style=flat-square)
+![scikit-learn](https://img.shields.io/badge/Models-scikit--learn-F7931E?style=flat-square&logo=scikitlearn&logoColor=white)
+![XGBoost](https://img.shields.io/badge/Models-XGBoost-475569?style=flat-square)
+[![Licence: MIT](https://img.shields.io/badge/Licence-MIT-7C3AED?style=flat-square)](LICENSE)
+
+*SAS Hackathon 2026, Student Track · iLink Capital Bank auto-loan challenge*
+
+</div>
+
+---
+
+## Overview
 
 | | |
 |---|---|
-| Model | Equal-weight ensemble of regularised logistic regression + XGBoost (depth 2) + XGBoost (depth 3) |
-| Inputs | 57 "clean" columns: no race, gender, age or marital status; no interest rate; no proxy-prone or timing-uncertain fields |
-| Validation | 5-fold stratified cross-validation on 100,000 labelled loans: AUC 0.7987, well calibrated (ECE about 0.001-0.002) |
-| Decision | Approve when `(1 - PD) x interest > PD x 0.5 x loan amount` (per-loan expected profit) |
-| Final submissions | `cand_clean_fit70m18` (public **54.463**; loss 0.7 x (loan - 18 payments), fitted to public-score evidence) and `cand_clean_rule50` (public 54.429; loss 0.5 x loan); chosen 2026-10-30, see `docs/final-submissions.md` |
-| Fairness | Default rate among approved loans stays 6.2-10.2% across every demographic level; lowest approval ratios: state tier 0.83, employment 0.83, education 0.77 (details in `docs/fairness-and-explainability.md`) |
+| **The problem** | A bank has 100,000 new auto-loan applications. Approve too many and defaults eat the profit. Approve too few and good customers are turned away. |
+| **The solution** | Estimate each applicant's **probability of default (PD)**, then compare expected interest with expected loss, loan by loan. |
+| **The model** | An equal-weight average of a logistic regression and two shallow XGBoost models, on **57 inputs**. |
+| **Left out on purpose** | Race, gender, age, marital status, interest rate, and fields that could stand in for them. Leaving them out cost almost no accuracy. |
+| **Testing** | 5-fold cross-validation on 100,000 labelled loans: **AUC 0.7987**, with well-calibrated probabilities. |
+| **Result** | Public leaderboard score **54.463** for the best of the two final files, with 83.51% of loans approved. |
+| **What it is not** | A lending system. The profit formula was inferred, because the competition does not publish its own. |
 
-The competition metric is withheld, so the profit assumptions (interest earned if repaid, a fraction of the
-loan lost on default) were inferred from the first public scores and cross-checked against cross-validation;
-see `docs/SOLUTION.md`. The public leaderboard served as additional evidence about the metric when choosing the decision
-rule and cutoff; the model itself and its random seeds were not tuned to it.
+Diagram colours:
+![Data](https://img.shields.io/badge/Data-475569?style=flat-square)
+![Models](https://img.shields.io/badge/Models-2563EB?style=flat-square)
+![Decision](https://img.shields.io/badge/Decision-16A34A?style=flat-square)
+![Checks](https://img.shields.io/badge/Checks-7C3AED?style=flat-square)
+![Output](https://img.shields.io/badge/Output-BE185D?style=flat-square)
 
-## Public leaderboard probes
+---
 
-| File (not committed) | Rule | Approved | Public score |
-|---|---|---|---|
-| `cand_clean_fit70m18` | per-loan rule, loss 0.7 x (loan - 18 payments) | 83.51% | **54.463** |
-| `cand_clean_rule50` | per-loan rule, loss 0.5 | 82.47% | 54.429 |
-| `cand_clean_rule50_bag` | same rule, 10-seed average | 82.42% | 54.370 |
-| `cand_clean_t25` | PD < 0.25 | 84.43% | 54.290 |
-| `cand_clean_fitA80k23` | rule, loss 0.8 x (loan - 23 payments) | 83.67% | 54.373 |
-| `cand_clean_unc1` | rule on PD + 1 std of member PDs | 80.23% | 54.265 |
-| `cand_clean_t20` | PD < 0.20 | 78.59% | 53.935 |
-| `cand_clean_t28` | PD < 0.28 | 87.03% | 53.924 |
-| `cand_clean_t12` | PD < 0.12 | 62.55% | 47.159 |
-| `cand_clean_t07` | PD < 0.07 | 43.98% | 34.812 |
+## How it works
 
-SHA-256 checksums are in `docs/submission-checksums.md`. Submission files themselves, the Kaggle sample
-files and all VFL data are deliberately **not** in this repository (competition rules: data may not be
-shared outside the competition).
+```mermaid
+flowchart TB
+    D[("100,000 labelled loans<br/>SAS Viya CAS tables")] --> F["57 clean inputs<br/>no protected or proxy fields"]
 
-## Quick start
+    subgraph M[" "]
+        direction LR
+        L["Logistic regression"]
+        X2["XGBoost<br/>depth 2"]
+        X3["XGBoost<br/>depth 3"]
+    end
 
-```bash
-git clone https://github.com/kishiagaytano/risk-weave.git && cd risk-weave
-python -m venv .venv && .venv/Scripts/python -m pip install -r requirements-lock.txt   # Linux/macOS: .venv/bin/python
-python -m pytest -q          # 16 tests on synthetic data, no competition data needed
+    F --> M
+    M --> P["Average probability<br/>of default"]
+    P --> R{"Expected interest more<br/>than expected loss?"}
+    R -->|yes| A["Approve"]
+    R -->|no| N["Do not approve"]
+    P --> V{{"5-fold validation<br/>and calibration"}}
+    A --> G{{"Fairness report<br/>by group"}}
+    N --> G
+    A --> S["Validated<br/>submission file"]
+    N --> S
+
+    classDef data fill:#475569,stroke:#1E293B,color:#FFFFFF
+    classDef model fill:#2563EB,stroke:#1E40AF,color:#FFFFFF
+    classDef rule fill:#16A34A,stroke:#166534,color:#FFFFFF
+    classDef test fill:#7C3AED,stroke:#5B21B6,color:#FFFFFF
+    classDef out fill:#BE185D,stroke:#831843,color:#FFFFFF
+    class D,F data
+    class L,X2,X3,P model
+    class R,A,N rule
+    class V,G test
+    class S out
+    style M fill:transparent,stroke:#94A3B8
 ```
 
-Run the whole workflow on any train/scoring pair of frames:
+### The decision rule
+
+```text
+approve when   (1 − PD) × interest earned  >  PD × loss if the loan defaults
+```
+
+A single cutoff such as "decline above 25%" treats a small loan and a large loan the same. This rule looks at what each loan could earn and lose. The two final files use the same probabilities and differ only in the loss they assume:
+
+| File | Loss if the loan defaults | Approved | Public score |
+|---|---|:-:|:-:|
+| **`fit70m18`** | 70% of what is left after 18 payments | 83.51% | **54.463** |
+| **`rule50`** | Half the loan | 82.47% | 54.429 |
+
+They disagree on 1.6% of applicants. Submitting both covers either version of the hidden formula.
+
+---
+
+## Results
+
+### Model accuracy
+
+Measured on loans the model had not seen, using the 57 clean inputs.
+
+| Model | AUC |
+|---|:-:|
+| Logistic regression | about 0.797 |
+| XGBoost, depth 2 | about 0.798 |
+| XGBoost, depth 3 | 0.7975 |
+| **Average of the three** | **0.7987** |
+
+### Public leaderboard
+
+![Public score against share of loans approved, for the ten submitted files](docs/figures/public-scores.svg)
+
+<details>
+<summary><b>All ten submitted files</b></summary>
+
+| File | Rule | Approved | Public score |
+|---|---|:-:|:-:|
+| `cand_clean_fit70m18` | Per-loan rule, loss 0.7 × (loan − 18 payments) | 83.51% | **54.463** |
+| `cand_clean_rule50` | Per-loan rule, loss 0.5 × loan | 82.47% | 54.429 |
+| `cand_clean_fitA80k23` | Per-loan rule, loss 0.8 × (loan − 23 payments) | 83.67% | 54.373 |
+| `cand_clean_rule50_bag` | Same as `rule50`, average of 10 seeds | 82.42% | 54.370 |
+| `cand_clean_t25` | PD under 0.25 | 84.43% | 54.290 |
+| `cand_clean_unc1` | Per-loan rule with a more cautious PD | 80.23% | 54.265 |
+| `cand_clean_t20` | PD under 0.20 | 78.59% | 53.935 |
+| `cand_clean_t28` | PD under 0.28 | 87.03% | 53.924 |
+| `cand_clean_t12` | PD under 0.12 | 62.55% | 47.159 |
+| `cand_clean_t07` | PD under 0.07 | 43.98% | 34.812 |
+
+Differences under about 1 point are within sampling noise. The reasons for the final pair are in [`docs/final-submissions.md`](docs/final-submissions.md).
+</details>
+
+### Fairness
+
+Protected fields were never model inputs. They were used afterwards to check the outcome.
+
+| Check | Result |
+|---|---|
+| Default rate among approved loans | 6.2% to 10.2% across every group |
+| Default rate among declined loans | 38.0%, against 8.2% for approved loans |
+| Approval, women and men | 82.3% each |
+| Lowest approval ratio | **Education, 0.77** (less than high school against advanced degree) |
+
+Education falls below the common four-fifths guideline. It is reported here and was not corrected. The full tables are in [`docs/fairness-and-explainability.md`](docs/fairness-and-explainability.md).
+
+---
+
+## Getting started
+
+The competition data cannot be shared, so the tests run on made-up loans.
+
+<details open>
+<summary><b>1. Install</b></summary>
+
+You need Python 3.12 or newer.
+
+```bash
+git clone https://github.com/kishiagaytano/risk-weave.git
+cd risk-weave
+python -m venv .venv
+.venv/Scripts/python -m pip install -r requirements-lock.txt
+```
+
+On Linux or macOS, use `.venv/bin/python`.
+</details>
+
+<details open>
+<summary><b>2. Run the tests</b></summary>
+
+```bash
+.venv/Scripts/python -m pytest -q
+```
+
+Expected: **20 passed, 1 skipped**. The skipped test needs the competition's sample files.
+</details>
+
+<details>
+<summary><b>3. Run the pipeline on your own copy of the data</b></summary>
+
+Run this from the `src` folder, or add `src` to `PYTHONPATH`.
 
 ```python
 from risk_weave import data, pipeline
-train, score = data.load_csv("train.csv"), data.load_csv("score.csv")      # or SAS.sd2df(...) in SAS Viya
-result = pipeline.run_all(train, score, out_dir="out/")                     # audit, 5-fold CV, final fit,
-print(result["cv"], result["approval"])                                     # validated submission files
+
+train = data.load_csv("train.csv")
+score = data.load_csv("score.csv")
+result = pipeline.run_all(train, score, out_dir="out/")
+
+print(result["cv"], result["approval"])
 ```
 
-## How SAS Viya for Learners was used
+It audits the data, runs the cross-validation, fits the final models and writes checked submission files.
+</details>
 
-1. **Data**: the 100,000-row training and scoring tables live in a CAS library and never left the platform
-   except the final submission files.
-2. **SAS Studio (Python)**: all modelling ran here with the platform's scikit-learn and XGBoost. The package
-   in `src/risk_weave` is installed into the SAS home folder with `python tools/pack_for_vfl.py --install`
-   (a compressed one-line installer, because long code is hard to paste into the editor) and executed with
-   `PROC PYTHON` through `SAS.sd2df` for table access.
-3. **Model Studio**: project `RiskWeave_Baseline` (gradient boosting and stepwise logistic regression on the same
-   57 inputs) is the reference baseline.
-4. **SAS code**: exploratory profiling used SAS procedures, recorded verbatim in `docs/sas-viya-commands.sas`.
+<details>
+<summary><b>4. Run it in SAS Viya for Learners</b></summary>
 
-Step-by-step instructions to re-run each stage are in `docs/vfl-usage.md`.
+```bash
+python tools/pack_for_vfl.py --install
+```
 
-## Repository map
+This packs the code into a one-line installer to paste into SAS Studio. The full steps are in [`docs/vfl-usage.md`](docs/vfl-usage.md).
+</details>
 
-| Path | Content |
+---
+
+## How SAS Viya was used
+
+| Part | What ran there |
 |---|---|
-| `docs/SOLUTION.md` | Judge-facing solution summary: problem, approach, evidence, why the final submissions |
-| `docs/fairness-and-explainability.md` | Group outcomes, excluded variables, coefficients, limitations |
-| `docs/vfl-usage.md` | Exactly what ran inside SAS Viya for Learners and how to rerun it |
-| `docs/model-card.md` | Data, features, model, validation, policy, limitations |
-| `docs/experiment-log.md` | Every experiment with metrics |
-| `docs/submission-ledger.md`, `docs/submission-checksums.md` | Candidate files, public scores, SHA-256 checksums |
-| `docs/competition-rules-and-evaluation.md`, `docs/sas-viya-observations.md` | Rules as read, data audit |
-| `docs/final-submissions.md`, `docs/kaggle-description.md` | The final pair (`fit70m18` + `rule50`), justification against the competition requirements, text for the Kaggle submission |
-| `docs/REPRODUCIBILITY.md`, `docs/vfl-environment.md` | How to reproduce results; recorded VFL software versions |
-| `LICENSE` | MIT |
-| `docs/INDEX.md` | Reading order and change history |
-| `src/risk_weave/` | Package: data, features, models, CV, policy, final fit, extra experiments, pipeline |
-| `tests/` | 16 tests on synthetic data |
-| `tools/` | `pack_for_vfl.py` (VFL installer), VFL driver snippets |
-| `AGENTS.md`, `PROJECT_CONTEXT.md`, `instruction-decisions.md` | Project rules and decisions |
+| **CAS tables** | Held the training and scoring data. Only the final submission files left the platform. |
+| **SAS Studio (Python)** | All modelling, through `PROC PYTHON` and `SAS.sd2df`. |
+| **Model Studio** | A baseline project with gradient boosting and stepwise logistic regression on the same 57 inputs. |
+| **SAS procedures** | Data exploration, saved in [`docs/sas-viya-commands.sas`](docs/sas-viya-commands.sas). |
 
-## Limitations and honest notes
+---
 
-- The scoring formula is unpublished; the profit model is inferred and reproduces the public scores to within about 1 point,
-  but it is an inference.
-- No time dimension exists in the data, so there is no out-of-time validation. Public-leaderboard differences
-  below about 1 point are within sampling noise; the final ranking uses the other 60% of the test data.
-- Education and employment status are legitimate credit inputs but produce lower approval ratios for some
-  groups (education 0.77). This is disclosed, not corrected.
-- VFL package versions were recorded only on 2026-10-29, after the modelling runs (`docs/vfl-environment.md`); local tests
-  use the pinned versions in `requirements-lock.txt`.
+## Limits
 
-## License
+| Limit | What it means |
+|---|---|
+| **The profit formula is inferred** | It was worked out from public scores and matches them to within about 1 point. The real formula is not published. |
+| **No dates in the data** | The model could not be tested on later loans, only on held-out ones. |
+| **Some timing is unknown** | A few banking fields may not be available when a real decision is made. |
+| **Approval gaps remain** | Some groups are approved less often, mostly where default rates are higher. A credit-policy owner should review this. |
+| **Exact files need the exact software** | Package versions in SAS Viya were recorded after the modelling runs. |
 
-Code and documentation are released under the [MIT License](LICENSE) (copyright 2026 Kish).
-The license covers this repository only. The competition data (training and scoring tables, sample files, metadata)
-and the submission files are **not** covered, are not included here and may not be redistributed outside the
-competition; `.gitignore` excludes `*.csv`.
+---
+
+## Project structure
+
+```text
+risk-weave/
+├── src/risk_weave/     Data checks, features, models, validation, decision rule, submission files
+├── tests/              Tests on made-up loans
+├── tools/              Installer for SAS Viya for Learners
+├── docs/               Solution, model card, fairness report, experiment log, rerun steps
+├── requirements.txt    Compatible package ranges
+└── requirements-lock.txt   Exact versions used for local tests
+```
+
+| Start here | For |
+|---|---|
+| [`docs/SOLUTION.md`](docs/SOLUTION.md) | The whole approach and evidence |
+| [`docs/model-card.md`](docs/model-card.md) | Data, features, validation and limits |
+| [`docs/experiment-log.md`](docs/experiment-log.md) | Every experiment, including the ones that did not help |
+| [`docs/REPRODUCIBILITY.md`](docs/REPRODUCIBILITY.md) | What can be reproduced, and how |
+| [`docs/INDEX.md`](docs/INDEX.md) | Reading order for everything else |
+
+---
+
+## Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| `No module named risk_weave` | Run from `src`, or add `src` to `PYTHONPATH`. The tests set this up for you. |
+| One test is skipped | Expected. The competition's sample files are not in this repository. |
+| Submission hash does not match | Use the package versions in [`docs/vfl-environment.md`](docs/vfl-environment.md) and seed 20261028. |
+
+---
+
+<div align="center">
+
+**Built with** Python · scikit-learn · XGBoost · pandas · SAS Viya for Learners
+
+Code and documentation: [MIT](LICENSE). The competition data and submission files are not covered and are not included.
+
+</div>
